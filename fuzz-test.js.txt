@@ -1,0 +1,37 @@
+const src=require('fs').readFileSync('/tmp/harness.js','utf8').split('(async()=>{let ok')[0];
+const FILE=process.argv[2]||'/mnt/user-data/outputs/hisab-kitab-artifact.html';
+eval(src.replace('/mnt/user-data/outputs/hisab-kitab-artifact.html',FILE)+`;
+(async()=>{const a=boot({},new Map(),false);await sleep(50);
+const splt=(t,n)=>{const q=Math.floor(t/n),r=t%n;return Array.from({length:n},(_,i)=>q+(i<r?1:0))};let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};const ri=(a,b)=>a+Math.floor(rnd()*(b-a+1));
+const MS=['2026-08','2026-09','2026-10','2026-11','2026-12'];let fails=[],checks=0;
+for(let t=0;t<400;t++){
+ const joinAt=rnd()<.5?ri(0,4):99;const names=['A','B','C','D'];let id=0;
+ const st={mode:'direct',contrib:50000,users:names.slice(0,3),expenses:[],contribs:{},moneys:[],trash:[],settles:[],cAmt:{},profiles:[{},{},{}],products:{}};
+ const nOf=m=>MS.indexOf(m)>=joinAt?4:3;if(joinAt<5){st.users.push('D');st.profiles.push({})}
+ MS.forEach((m,mi)=>{const n=nOf(m);
+  for(let k=ri(0,6);k>0;k--){const amt=rnd()<.2?ri(1,9):ri(1,2000000);const e={id:'e'+(id++),date:m+'-'+String(ri(1,28)).padStart(2,'0'),item:'x',cat:['Grocery','Food','Other'][ri(0,2)],amt,paidBy:ri(0,n-1),shares:splt(amt,n),createdAt:id,updatedAt:id};st.expenses.push(e)}
+  st.users.forEach((u,i)=>{if(i>=n)return;if(rnd()<.75){const km=m;const dm=MS[Math.max(0,Math.min(4,mi+ri(-1,1)))];st.contribs[km]=st.contribs[km]||{};st.contribs[km][i]={amt:ri(0,3)?50000:ri(1,90000),date:dm+'-'+String(ri(1,28)).padStart(2,'0')}}});
+  for(let k=ri(0,2);k>0;k--)st.moneys.push({id:'m'+(id++),user:ri(0,n-1),kind:rnd()<.4?'refund':'deposit',amt:ri(1,30000),date:m+'-'+String(ri(1,28)).padStart(2,'0'),createdAt:id});
+  for(let k=ri(0,2);k>0;k--){const f=ri(0,n-1);let to=ri(0,n-1);if(to===f)to=(to+1)%n;st.settles.push({id:'s'+(id++),from:f,to,amt:ri(1,20000),month:m,date:m+'-28'})}
+ });
+ a.run('S=norm('+JSON.stringify(st)+')');
+ const bad=JSON.parse(a.run(\`(()=>{const out=[];const chk=(c,msg)=>{if(!c)out.push(msg)};const MS=\${JSON.stringify(MS)};let prevRem=null;
+  MS.forEach(m=>{const R=rd(m),f=R.f;
+   chk(R.people.reduce((x,p)=>x+p.l,0)===f.rem,m+' sum(left)!=rem');
+   chk(f.rem===f.open+f.add-f.back-f.sp,m+' rem!=open+add-back-sp');
+   if(prevRem!==null)chk(f.open===prevRem,m+' open!=prev rem');prevRem=f.rem;
+   chk(R.people.reduce((x,p)=>x+p.share,0)===f.sp,m+' sum(share)!=spent');
+   chk(R.people.reduce((x,p)=>x+p.paid,0)===f.sp,m+' sum(paid)!=spent');
+   chk(R.people.reduce((x,p)=>x+p.net,0)===0,m+' sum(net)!=0');
+   chk(Object.values(R.cat).reduce((x,y)=>x+y,0)===f.sp,m+' category!=spent');
+   const z=R.net.slice();R.tr.forEach(t=>{z[t.from]+=t.amt;z[t.to]-=t.amt});chk(z.every(v=>v===0),m+' settlement does not clear');chk(R.tr.length<=Math.max(0,N()-1),m+' too many txns');
+   const L=ledger(null,m);chk(L.left===f.rem,m+' ledger left!=rem '+L.left+' '+f.rem);chk(L.open===f.open,m+' ledger open!=open');chk(L.add===f.add,m+' ledger add');chk(L.bk===f.back,m+' ledger back');chk(L.sp===f.sp,m+' ledger sp');
+   S.users.forEach((u,i)=>{const P=ledger(i,m);chk(P.left===R.people[i].l,m+' person '+i+' ledger left!=left');chk(P.open===R.people[i].o,m+' person '+i+' ledger open')});
+   const H=stats(mex(m),N());chk(H.total===f.sp,m+' stats total');
+  });
+  chk(ledger(null,'').all===fund('2026-12').rem,'all-time ledger!=final rem');
+  S.users.forEach((u,i)=>{chk(ledger(i,'').all===pbal(i,'9999-12',false),'member all-time left '+i);chk(given(i)-S.moneys.filter(x=>x.user===i&&x.kind==='refund').reduce((a,x)=>a+x.amt,0)-stats(S.expenses,N()).share[i]===pbal(i,'9999-12',false),'member formula '+i)});
+  return JSON.stringify(out)})()\`));
+ checks++;if(bad.length)fails.push({t,bad:bad.slice(0,3)});}
+console.log('scenarios',checks,'failures',fails.length);if(fails.length)console.log(JSON.stringify(fails.slice(0,3),null,1));
+})()`);

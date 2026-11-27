@@ -1,0 +1,23 @@
+// Run: node tests.js   (accounting tests)
+const h=require('fs').readFileSync(__dirname+'/index.html','utf8');
+const Core=eval(h.split('//CORE-START')[1].split('//CORE-END')[0]+';Core');const {parse,split,stats,settle,fmt,pbal,adjNet}=Core;
+let p=0,f=0;const T=(n,c)=>{c?p++:f++;console.log((c?'PASS ':'FAIL ')+n)};const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const mk=(a,b)=>({amt:a,paidBy:b,shares:split(a,3)});
+T('600/3',eq(split(60000,3),[20000,20000,20000]));T('100/3 exact',eq(split(10000,3),[3334,3333,3333]));
+let ok=true;for(let a=1;a<20000;a++)if(split(a,3).reduce((x,y)=>x+y)!==a)ok=false;T('split sums 1..19999 paise',ok);
+T('amounts 1,10,100,999.99,10000',['1','10','100','999.99','10000'].every(x=>split(parse(x),3).reduce((a,b)=>a+b)===parse(x)));
+T('parse rejects bad',[parse('-5'),parse('abc'),parse('1.234'),parse('')].every(x=>x===null)&&parse('0.1')===10);
+let s=stats([mk(90000,0),mk(30000,1)],3);T('900/300/0 → +500,-100,-400',eq(s.net,[50000,-10000,-40000]));
+T('2 settlement txns',eq(settle(s.net),[{from:2,to:0,amt:40000},{from:1,to:0,amt:10000}]));
+T('Oct example nets',eq(settle([29000,-11000,-18000]).map(t=>t.amt).sort(),[11000,18000]));
+T('delete recalculates',eq(stats([mk(90000,0)],3).net,[60000,-30000,-30000]));T('empty db',eq(stats([],3).net,[0,0,0]));
+const S={contribs:{'2026-10':{0:{amt:50000},1:{amt:50000},2:{amt:50000}}},moneys:[],expenses:[{date:'2026-10-07',amt:123000,shares:[41000,41000,41000]}]};
+T('Oct left 90 each',pbal(S,0,'2026-10',false)===9000);T('Nov opening carries',pbal(S,1,'2026-11',true)===9000);
+S.moneys.push({user:0,kind:'refund',amt:5000,date:'2026-11-02'});T('refund reduces',pbal(S,0,'2026-11',false)===4000);
+const S2={contribs:{},moneys:[],expenses:[{date:'2026-10-07',amt:30000,shares:[10000,10000,10000]},{date:'2026-10-09',amt:40000,shares:split(40000,4)}]};
+T('4th member: old expense safe (no NaN)',pbal(S2,3,'2026-10',false)===-10000&&pbal(S2,0,'2026-10',false)===-20000);
+T('4-way split exact',split(10000,4).reduce((a,b)=>a+b)===10000&&eq(split(100,3),[34,33,33]));
+const nn=[29000,-11000,-18000];const sl=[{from:1,to:0,amt:11000,month:'2026-10'},{from:2,to:0,amt:18000,month:'2026-10'}];
+T('recorded payments settle everything',eq(adjNet(nn,sl,'2026-10'),[0,0,0]));T('payment in other month does not apply',eq(adjNet(nn,sl,'2026-11'),nn));
+T('partial payment leaves remainder',eq(settle(adjNet(nn,[{from:2,to:0,amt:8000,month:'2026-10'}],'2026-10')).map(x=>x.amt).sort((a,b)=>a-b),[10000,11000]));
+console.log(`\n${p} passed, ${f} failed`);process.exit(f?1:0);
